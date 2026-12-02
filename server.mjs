@@ -579,14 +579,22 @@ export function makeServer({
       }
       if (method === "POST" && path === "/api/transcription/test") {
         requireAdmin();
+        const selected = worker.transcription;
+        store.auditEvent({ actor: actor?.username ?? "admin", action: "transcription.test_started", entity: "transcription",
+          details: { provider: selected.provider, model: selected.model } });
         try {
           const result = await worker.testTranscription();
           transcriptionTestState = { state: "ready", message: `${result.provider} · ${result.model}: ${result.message}`,
             provider: result.provider, model: result.model };
+          store.auditEvent({ actor: actor?.username ?? "admin", action: "transcription.test_ready", entity: "transcription",
+            details: { provider: result.provider, model: result.model, message: result.message } });
           return json(res, 200, transcriptionTestState);
         } catch (error) {
           transcriptionTestState = { state: "error", message: error instanceof Error ? error.message : "Test přepisu selhal.",
             provider: worker.transcription.provider, model: worker.transcription.model };
+          store.auditEvent({ actor: actor?.username ?? "admin", action: "transcription.test_failed", entity: "transcription",
+            details: { provider: worker.transcription.provider, model: worker.transcription.model,
+              status: error.status ?? null, message: transcriptionTestState.message } });
           return json(res, 200, transcriptionTestState);
         }
       }

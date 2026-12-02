@@ -390,14 +390,25 @@ async function confirmCrmExport() {
 async function refreshAudit() {
   const target = byId("audit-events");
   if (!target) return;
-  target.textContent = "Načítám auditní stopu…";
+  target.textContent = "Načítám log…";
   try {
     const { events } = await api("/api/admin/audit");
+    const labels = {
+      "analysis.started": "AI analýza začala",
+      "analysis.completed": "AI analýza dokončena",
+      "analysis.failed": "AI analýza selhala",
+      "analysis.cancelled": "AI analýza přerušena",
+      "transcription.started": "Přepis začal",
+      "transcription.completed": "Přepis dokončen",
+      "transcription.test_started": "Test přepisu začal",
+      "transcription.test_ready": "Test přepisu prošel",
+      "transcription.test_failed": "Test přepisu selhal",
+    };
     target.innerHTML = events.map((event) => `<article class="audit-event">
-      <div><strong>${html(event.action)}</strong><span>${html(event.actor)} · ${html(event.entity)}${event.entityId ? ` · ${html(event.entityId)}` : ""}</span></div>
+      <div><strong>${html(labels[event.action] || event.action)}</strong><span>${html(event.actor)} · ${html(event.entity)}${event.entityId ? ` · ${html(event.entityId)}` : ""}</span></div>
       <time datetime="${html(event.createdAt)}">${html(new Date(event.createdAt).toLocaleString("cs-CZ"))}</time>
       ${Object.keys(event.details ?? {}).length ? `<code>${html(JSON.stringify(event.details))}</code>` : ""}
-    </article>`).join("") || '<p class="form-hint">Zatím nejsou zaznamenané žádné akce.</p>';
+    </article>`).join("") || '<p class="form-hint">Zatím nejsou zaznamenané žádné akce ani běhy AI.</p>';
   } catch (error) { target.textContent = error.message; }
 }
 
