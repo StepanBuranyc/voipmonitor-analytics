@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#17182f">
+  <title>Přihlášení · VoIP analytika</title>
+  <link rel="stylesheet" href="/login.css">
+  <script src="/login.mjs" type="module"></script>
+</head>
+<body>
+  <main class="login-card">
+    <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="eyebrow">VoIP analytika</p>
+    <h1>Přihlášení</h1>
+    <p class="intro">Pro přístup k hovorům a nastavení zadejte své přihlašovací údaje.</p>
+    <form id="login-form">
+      <label>Přihlašovací jméno<input name="username" autocomplete="username" required autofocus maxlength="80"></label>
+      <label>Heslo<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+      <button type="submit">Přihlásit se</button>
+      <p id="login-error" role="alert" hidden></p>
+    </form>
+    <p class="http-note">Připojení je přes HTTP a není šifrované. Nepoužívejte stejné heslo jako k jiným službám.</p>
+  </main>
+</body>
+</html>

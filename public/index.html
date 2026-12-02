@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Přehled témat, sentimentu a kvality telefonních hovorů ve VoIPmonitoru.">
+  <meta name="description" content="Načtení, přepis a analýza hovorů z VoIPmonitoru a 3CX.">
   <meta name="theme-color" content="#17182f">
   <title>VoIP analytika</title>
   <link rel="stylesheet" href="/styles.css">
@@ -14,13 +14,16 @@
   <aside class="rail">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <div><strong>VoIP analytika</strong><small>pro VoIPmonitor</small></div>
+      <div><strong>VoIP analytika</strong><small>VoIPmonitor · 3CX</small></div>
     </div>
     <nav aria-label="Hlavní navigace">
       <button class="nav-button" type="button" data-view="dashboard" aria-current="page"><span class="icon icon-grid" aria-hidden="true"></span>Přehled</button>
       <button class="nav-button" type="button" data-view="calls"><span class="icon icon-list" aria-hidden="true"></span>Hovory</button>
       <button class="nav-button" type="button" data-view="analysis"><span class="icon icon-wave" aria-hidden="true"></span>AI analýza</button>
       <button class="nav-button" type="button" data-view="import"><span class="icon icon-upload" aria-hidden="true"></span>Import dat</button>
+      <button class="nav-button" type="button" data-view="settings"><span class="icon icon-grid" aria-hidden="true"></span>Nastavení zdrojů</button>
+      <button class="nav-button" type="button" data-view="ai-settings"><span class="icon icon-wave" aria-hidden="true"></span>Nastavení AI</button>
+      <button class="nav-button" type="button" data-view="crm-exports"><span class="icon icon-grid" aria-hidden="true"></span>Nastavení exportů</button>
     </nav>
     <div class="rail-bottom">
       <label for="dataset">Zdroj dat</label>
@@ -36,7 +39,29 @@
         <p id="page-note"></p>
       </div>
       <div class="page-actions">
+        <span id="user-role-badge" class="user-role-badge" hidden></span>
+        <div class="connection-status-wrap">
+          <button type="button" class="connection-status" id="connection-status-button" aria-expanded="false" aria-controls="connection-status-panel">
+            <span class="connection-dot" aria-hidden="true"></span><span id="connection-status-label">Kontroluji zdroje…</span>
+          </button>
+          <div class="connection-panel" id="connection-status-panel" hidden>
+            <h2>Stav připojení</h2>
+            <div id="connection-status-list" aria-live="polite"></div>
+            <button type="button" class="link-button" id="refresh-connections">Ověřit znovu</button>
+          </div>
+        </div>
+        <div class="presence-status-wrap">
+          <button type="button" class="connection-status" id="presence-status-button" aria-expanded="false" aria-controls="presence-status-panel">
+            <span class="connection-dot" aria-hidden="true"></span><span id="presence-status-label">Připojení…</span>
+          </button>
+          <div class="connection-panel presence-panel" id="presence-status-panel" hidden>
+            <h2>Aktivní návštěvníci</h2>
+            <div id="presence-status-list" aria-live="polite"></div>
+            <p class="form-hint">IP adresa je viditelná všem návštěvníkům aplikace.</p>
+          </div>
+        </div>
         <button type="button" class="button button-outline" id="open-export"><span class="icon icon-download" aria-hidden="true"></span>Export CSV</button>
+        <button type="button" class="button button-outline" id="logout-button" hidden>Odhlásit se</button>
         <button type="button" class="button button-primary" id="open-import"><span class="icon icon-plus" aria-hidden="true"></span>Načíst hovory</button>
       </div>
     </header>
@@ -111,13 +136,55 @@
           <p id="csv-preview-status" class="form-hint" role="status" hidden></p>
           <label class="file-field">
             <span class="file-icon icon icon-wave" aria-hidden="true"></span>
-            <span><strong>Nahrávky hovorů</strong><small>WAV 16bit PCM, nejvýše 60 souborů v dávce</small></span>
-            <input type="file" name="wav" accept=".wav,audio/wav" multiple>
+            <span><strong>Nahrávky hovorů</strong><small>WAV nebo MP3, nejvýše 60 souborů v dávce</small></span>
+            <input type="file" name="wav" accept=".wav,.mp3,audio/wav,audio/mpeg" multiple>
           </label>
-          <p class="import-limit">Nejvýše 32 MiB na WAV a 96 MiB na dávku.</p>
+          <p class="import-limit">Nejvýše 32 MiB na soubor a 96 MiB na dávku.</p>
           <button type="submit" class="button button-primary" id="submit-import" disabled>Importovat vybrané sloupce</button>
         </form>
         <div id="import-result" role="status" hidden></div>
+      </div>
+
+      <div class="card import-card manual-audio-card">
+        <h2>Samostatný import WAV/MP3</h2>
+        <p>CSV není potřeba. Z každého názvu souboru vznikne hovor; datum se vezme z časové značky souboru. Hovor pak můžeš otevřít a spustit přepis i analýzu.</p>
+        <form id="manual-audio-form" class="voip-form">
+          <label class="file-field wide-field">
+            <span class="file-icon icon icon-wave" aria-hidden="true"></span>
+            <span><strong>Vybrat nahrávky</strong><small>WAV nebo MP3, nejvýše 60 souborů</small></span>
+            <input type="file" name="audio" accept=".wav,.mp3,audio/wav,audio/mpeg" multiple required>
+          </label>
+          <p class="import-limit">Nejvýše 32 MiB na soubor a 96 MiB na dávku.</p>
+          <button type="submit" class="button button-primary" id="submit-manual-audio">Importovat nahrávky</button>
+        </form>
+        <div id="manual-audio-result" class="voip-result" role="status" hidden></div>
+      </div>
+
+      <div class="card import-card zip-import-card">
+        <h2>Import WAV/MP3 ze ZIP archivu</h2>
+        <p>ID hovoru se vezme z názvu souboru a datum z časové značky v ZIPu. Ostatní soubory se přeskočí.</p>
+        <form id="zip-import-form" class="voip-form" enctype="multipart/form-data">
+          <label>Od <input name="from" type="date" required></label>
+          <label>Do <input name="to" type="date" required></label>
+          <label class="file-field wide-field">
+            <span class="file-icon icon icon-file" aria-hidden="true"></span>
+            <span><strong>ZIP archiv</strong><small>Nejvýše 96 MiB a 256 MiB rozbalených dat</small></span>
+            <input name="archive" type="file" accept=".zip,application/zip" required>
+          </label>
+          <button type="submit" class="button button-primary" id="submit-zip">Importovat ZIP</button>
+        </form>
+        <div id="zip-import-result" class="voip-result" role="status" hidden></div>
+      </div>
+
+      <div class="card import-card remote-audio-card">
+        <h2>Import WAV/MP3 ze SFTP nebo FTP</h2>
+        <p>Nejdřív se projde složka a spočítají se WAV/MP3. Do aplikace se stáhnou jen soubory se změněným datem v období níže; vzdálené soubory se nemažou.</p>
+        <form id="remote-audio-form" class="voip-form">
+          <label>Od <input name="from" type="date" required></label>
+          <label>Do <input name="to" type="date" required></label>
+          <button type="submit" class="button button-primary" id="submit-remote-audio">Načíst nahrávky</button>
+        </form>
+        <div id="remote-audio-result" class="voip-result" role="status" hidden></div>
       </div>
 
       <div class="card import-guide">
@@ -130,6 +197,236 @@
         <h3>Ukázkové soubory</h3>
         <div class="sample-links"><a href="/examples/transcripts.csv" download="transcripts.csv">Přepisy CSV</a><a href="/examples/cdr.csv" download="cdr.csv">CDR CSV</a><a href="/examples/VPM-1001.wav" download="VPM-1001.wav">Nahrávka WAV</a></div>
       </div>
+
+      <div class="card import-card postgres-import-card">
+        <h2>Načíst přepisy z 3CX PostgreSQL</h2>
+        <p>Importuje přepisy z nakonfigurované tabulky do lokální analytiky. Vyberte období; hovory se pak objeví v přehledech a AI frontě.</p>
+        <form id="postgres-import-form" class="voip-form">
+          <label>Od <input name="from" type="date" required></label>
+          <label>Do <input name="to" type="date" required></label>
+          <button class="button button-primary" type="submit" id="submit-postgres">Načíst přepisy</button>
+        </form>
+        <div id="postgres-import-result" class="voip-result" role="status" hidden></div>
+      </div>
+    </section>
+
+    <section id="settings" class="settings-grid" aria-label="Nastavení datových zdrojů" hidden>
+      <form id="settings-form" class="settings-form">
+        <div class="settings-intro">
+          <h2>Připojení datových zdrojů</h2>
+          <p>Připojení VoIPmonitoru, 3CX PostgreSQL a úložiště nahrávek. Hesla se z API nastavení nevracejí do prohlížeče; prázdné pole zachová uloženou hodnotu.</p>
+        </div>
+        <fieldset class="settings-section">
+          <legend>VoIPmonitor API</legend>
+          <div class="settings-fields">
+            <label>Adresa GUI <input name="voip-url" type="url" placeholder="https://voipmonitor.example.cz" autocomplete="url"></label>
+            <label>Uživatelské jméno <input name="voip-user" autocomplete="username"></label>
+            <label>Heslo API <input name="voip-password" type="password" autocomplete="new-password" placeholder="Zadejte pro nastavení nebo změnu"></label>
+            <label class="check-field"><input name="voip-qos" type="checkbox"> Načítat MOS, jitter a packet loss</label>
+          </div>
+          <p class="form-hint" id="voip-settings-status"></p>
+        </fieldset>
+        <fieldset class="settings-section">
+          <legend>3CX data v PostgreSQL</legend>
+          <div class="settings-fields">
+            <label>Host <input name="pg-host" placeholder="192.168.88.x nebo název serveru" autocomplete="url"></label>
+            <label>Port <input name="pg-port" type="number" min="1" max="65535" value="5432"></label>
+            <label>Databáze <input name="pg-database" autocomplete="off"></label>
+            <label>Schema <input name="pg-schema" value="public" autocomplete="off"></label>
+            <label>Uživatelské jméno <input name="pg-user" autocomplete="username"></label>
+            <label>Heslo <input name="pg-password" type="password" autocomplete="new-password" placeholder="Zadejte pro nastavení nebo změnu"></label>
+            <label class="check-field"><input name="pg-ssl" type="checkbox"> Použít SSL</label>
+          </div>
+          <div class="settings-actions">
+            <button class="button button-outline" type="button" id="load-pg-catalog">Načíst tabulky a sloupce</button>
+            <span id="pg-settings-status" class="form-hint"></span>
+          </div>
+          <div id="pg-mapping" class="settings-fields pg-mapping" hidden>
+            <label>Tabulka <select name="pg-table"></select></label>
+            <label>ID hovoru <select name="pg-id"></select></label>
+            <label>Datum a čas <select name="pg-started"></select></label>
+            <label>Přepis <select name="pg-transcript"></select></label>
+            <label>ID sondy (volitelné) <select name="pg-sensor"></select></label>
+            <label>Délka hovoru v sekundách (volitelné) <select name="pg-duration"></select></label>
+            <label>Pobočka (volitelné) <select name="pg-branch"></select></label>
+          </div>
+          <p class="form-hint">Účet PostgreSQL potřebuje pouze oprávnění SELECT na zvolenou tabulku.</p>
+        </fieldset>
+        <fieldset class="settings-section">
+          <legend>Vzdálené úložiště hovorů</legend>
+          <div class="settings-fields">
+            <label>Název zdroje <input name="audio-name" placeholder="Asterisk pobočka" maxlength="80"></label>
+            <label>Protokol <select name="audio-protocol"><option value="sftp">SFTP (šifrované)</option><option value="ftps">FTPS (šifrované FTP)</option><option value="ftp">FTP (nešifrované)</option></select></label>
+            <label>Host <input name="audio-host" placeholder="pbx.example.cz"></label>
+            <label>Port <input name="audio-port" type="number" min="1" max="65535" value="22"></label>
+            <label>Vzdálená složka <input name="audio-path" value="/" placeholder="/var/spool/asterisk/monitor"></label>
+            <label>Uživatelské jméno <input name="audio-user" autocomplete="username"></label>
+            <label>Heslo <input name="audio-password" type="password" autocomplete="new-password" placeholder="Prázdné pole zachová uloženou hodnotu"></label>
+            <label class="wide-field">SSH privátní klíč (SFTP) <textarea name="audio-private-key" rows="4" placeholder="Volitelné, místo hesla"></textarea></label>
+            <label>Heslo privátního klíče <input name="audio-passphrase" type="password" autocomplete="new-password"></label>
+            <label class="wide-field">Fingerprint SFTP serveru <input name="audio-host-fingerprint" placeholder="SHA256:…"><small>První test zobrazí fingerprint; ověřte ho proti serveru.</small></label>
+          </div>
+          <div class="settings-actions">
+            <button class="button button-outline" type="button" id="test-audio-source">Otestovat a spočítat nahrávky</button>
+            <span id="audio-source-settings-status" class="form-hint"></span>
+          </div>
+          <p class="form-hint">Test spočítá WAV/MP3 i v podadresářích. Import stáhne jen soubory v nastaveném období, po jednom; průběh a chyby se zobrazí u importu. Limit je 10 000 nahrávek a 50 000 položek. Přijaté soubory zůstávají v trvalém Docker svazku.</p>
+        </fieldset>
+        <div class="settings-save"><button class="button button-primary" type="submit">Uložit nastavení</button><span id="settings-result" role="status"></span></div>
+      </form>
+      <form id="auth-form" class="settings-form auth-form" hidden>
+        <fieldset class="settings-section">
+          <legend>Přístup do aplikace</legend>
+          <p class="form-hint">Změní přihlašovací jméno nebo heslo. Heslo musí mít alespoň 12 znaků.</p>
+          <div class="settings-fields">
+            <label>Nové přihlašovací jméno<input name="username" autocomplete="username" required maxlength="80"></label>
+            <label>Současné heslo<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="256"></label>
+            <label>Nové heslo<input name="newPassword" type="password" autocomplete="new-password" minlength="12" required maxlength="256"></label>
+          </div>
+          <div class="settings-save"><button class="button button-outline" type="submit">Změnit přihlašovací údaje</button><span id="auth-result" role="status"></span></div>
+        </fieldset>
+      </form>
+      <section id="user-admin-panel" class="card panel user-admin-panel" hidden aria-labelledby="users-title">
+        <div class="panel-head"><div><h2 id="users-title">Uživatelé a role</h2>
+          <p>Administrátor může spravovat aplikaci. Uživatel má pouze čtecí přístup.</p></div>
+          <button class="button button-outline" id="refresh-users" type="button">Obnovit seznam</button></div>
+        <form id="user-create-form" class="user-create-form">
+          <label>Jméno<input name="username" autocomplete="off" required maxlength="80"></label>
+          <label>Počáteční heslo<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label>
+          <label>Role<select name="role"><option value="viewer">Uživatel · pouze čtení</option><option value="admin">Administrátor</option></select></label>
+          <button class="button button-primary" type="submit">Přidat uživatele</button>
+        </form>
+        <div id="users-list" class="users-list" aria-live="polite">Načítám uživatele…</div>
+      </section>
+      <section class="card panel storage-admin" aria-labelledby="storage-title">
+        <div class="panel-head"><div><h2 id="storage-title">Správa dat a úložiště</h2>
+          <p>Reset je ruční akce dostupná po přihlášení. Přihlášení samo data nikdy nemaže.</p></div>
+          <button class="button button-outline" id="refresh-storage" type="button">Obnovit přehled</button></div>
+        <div id="storage-overview" aria-live="polite">Načítám informace o úložišti…</div>
+        <div class="settings-actions"><button class="button button-danger" id="open-reset-dialog" type="button">Vyčistit importovaná data…</button></div>
+        <p class="form-hint">Vyčistí importované hovory, přepisy, analýzy, nahrávky a historii spotřeby AI. Nastavení zdrojů, AI, přihlašovací údaje i ukázková data zůstanou.</p>
+      </section>
+      <section class="card panel storage-admin" aria-labelledby="audit-title">
+        <div class="panel-head"><div><h2 id="audit-title">Auditní stopa</h2>
+          <p>Posledních 100 administrativních akcí, změn a dokončených exportů.</p></div>
+          <button class="button button-outline" id="refresh-audit" type="button">Obnovit záznamy</button></div>
+        <div id="audit-events" class="audit-events" aria-live="polite">Načítám auditní stopu…</div>
+      </section>
+    </section>
+
+    <section id="ai-settings" class="settings-grid" aria-label="Nastavení AI" hidden>
+      <form id="ai-settings-form" class="settings-form">
+        <div class="settings-intro">
+          <h2>Poskytovatel a vyhodnocení AI</h2>
+          <p>Nastav jeden nebo více poskytovatelů. V AI analýze pak vybereš, který model použít. API klíče se z nastavení nevracejí do prohlížeče; prázdné pole zachová uloženou hodnotu.</p>
+        </div>
+        <fieldset class="settings-section">
+          <legend>AI vyhodnocení a souhrny</legend>
+          <div class="settings-fields">
+            <label>Poskytovatel <select name="ai-provider"><option value="openai">OpenAI</option><option value="xai">Grok (xAI)</option><option value="ollama">Ollama · lokální</option><option value="custom">Vlastní OpenAI kompatibilní API</option></select></label>
+            <label>Model <input name="ai-model" placeholder="gpt-6-luna, grok-4.7 nebo název lokálního modelu" required></label>
+            <label class="wide-field" id="ai-base-url-field" hidden>Adresa AI API<input name="ai-base-url" type="url" placeholder="http://192.168.88.x:11434 nebo http://server:1234/v1" autocomplete="url"><small>Adresa musí být dostupná z Docker kontejneru aplikace; localhost označuje samotný kontejner.</small></label>
+            <label class="wide-field">API klíč / token <small>(pro lokální API podle potřeby; u Ollamy obvykle není nutný)</small><input name="ai-key" type="password" autocomplete="new-password" placeholder="Zadejte pro nastavení nebo změnu"></label>
+            <label class="wide-field">Prompt pro vyhodnocení <textarea name="ai-prompt" rows="5" maxlength="4000" placeholder="Například: Zaměř se na důvod volání, požadavek zákazníka, výsledek a další krok."></textarea></label>
+          </div>
+          <p class="form-hint" id="ai-settings-status"></p>
+          <p class="form-hint" id="ai-profiles-summary"></p>
+        </fieldset>
+        <div class="settings-save"><button class="button button-primary" type="submit">Uložit nastavení AI</button><span id="ai-settings-result" role="status"></span></div>
+      </form>
+      <form id="transcription-settings-form" class="settings-form">
+        <div class="settings-intro">
+          <h2>Přepis nahrávek</h2>
+          <p>Samostatně zvol službu, která převede WAV/MP3 na text. Hotový přepis pak vyhodnotí vybraný model v sekci AI analýza. Cloudový přepis posílá nahrávku přímo zvolenému poskytovateli.</p>
+        </div>
+        <fieldset class="settings-section">
+          <legend>Převod zvuku na text</legend>
+          <div class="settings-fields">
+            <label>Poskytovatel přepisu <select name="transcription-provider">
+              <option value="none">Vypnuto · pouze existující přepisy</option>
+              <option value="local">Lokální whisper.cpp</option>
+              <option value="openai">OpenAI · GPT Transcribe</option>
+              <option value="xai">Grok · Speech to Text</option>
+              <option value="groq">Groq · Whisper Large v3</option>
+              <option value="custom">Vlastní OpenAI kompatibilní API</option>
+            </select></label>
+            <label>Model <input name="transcription-model" placeholder="gpt-transcribe nebo whisper-large-v3-turbo" required></label>
+            <label class="wide-field" id="transcription-base-url-field" hidden>Adresa přepisovací služby<input name="transcription-base-url" type="url" placeholder="http://whisper:8080 nebo https://api.example.com/v1/audio/transcriptions" autocomplete="url"><small>U lokálního whisper.cpp zadej základní URL služby. U vlastního API zadej přesnou URL endpointu.</small></label>
+            <label class="wide-field" id="transcription-key-field" hidden>API klíč<input name="transcription-key" type="password" autocomplete="new-password" placeholder="Prázdné pole zachová uložený klíč"><small>OpenAI a Grok mohou použít klíč uložený ve svém AI profilu; klíč Groq zadej zde nebo přes konfiguraci služby.</small></label>
+            <label>Jazyk nahrávky <input name="transcription-language" value="cs" maxlength="16" placeholder="cs nebo auto"></label>
+            <label class="wide-field">Kontext a slovník pro přepis<textarea name="transcription-prompt" rows="3" maxlength="1000" placeholder="Například názvy firmy, produktů a odborné výrazy"></textarea></label>
+          </div>
+          <p class="form-hint" id="transcription-settings-status"></p>
+          <p class="form-hint">Tlačítko testu odešle poskytovateli deset sekund syntetického ticha. Může vzniknout minimální poplatek za požadavek; žádná skutečná nahrávka se při testu neposílá.</p>
+        </fieldset>
+        <div class="settings-save"><button class="button button-primary" type="submit">Uložit přepis</button><button class="button button-outline" id="test-transcription" type="button">Uložit a otestovat API</button><span id="transcription-settings-result" role="status"></span></div>
+      </form>
+    </section>
+
+    <section id="crm-exports" class="settings-grid" aria-label="Nastavení exportů do CRM" hidden>
+      <form id="crm-export-form" class="settings-form">
+        <div class="settings-intro">
+          <h2>Export analýz do CRM</h2>
+          <p>Nastav REST API nebo přímou databázi, kam se mají ukládat výsledky. Export se spouští ručně u dokončeného hovoru.</p>
+        </div>
+        <fieldset class="settings-section">
+          <legend>Cílové úložiště</legend>
+          <label>Typ exportu<select name="crm-export-transport"><option value="http">REST API / webhook</option><option value="database">Databáze · PostgreSQL / MySQL / MSSQL</option></select></label>
+          <div id="crm-export-http-settings">
+            <div class="settings-fields">
+              <label class="wide-field">URL endpointu<input name="crm-export-url" type="url" placeholder="https://crm.example.cz/api/tickets" autocomplete="url"></label>
+              <label>Autorizační hlavička<input name="crm-export-header" value="Authorization" maxlength="64" placeholder="Authorization nebo X-API-Key"></label>
+              <label>API klíč / token<input name="crm-export-token" type="password" autocomplete="new-password" placeholder="Prázdné pole zachová uložený token"></label>
+              <label class="check-field"><input name="crm-export-transcript" type="checkbox"> Zpřístupnit přepis v šabloně</label>
+            </div>
+            <p class="form-hint">Pro internetové API použij HTTPS. API dostupnost ověříme při odeslání.</p>
+            <fieldset class="settings-section">
+              <legend>Sestavení JSON požadavku</legend>
+              <p class="form-hint">Vlož JSON ve formátu očekávaném CRM. Hodnoty můžeš doplnit proměnnými, například <code>{{analysis.summary}}</code> nebo <code>{{call.cdrId}}</code>. Proměnné se nahradí bezpečně jako text.</p>
+              <label class="wide-field">JSON šablona<textarea name="crm-export-template" rows="16" spellcheck="false" class="code-field"></textarea>
+                <small>Dostupné proměnné: <code>{{eventId}}</code>, <code>{{sentAt}}</code>, <code>{{call.id}}</code>, <code>{{call.cdrId}}</code>, <code>{{call.startedAt}}</code>, <code>{{call.sensor}}</code>, <code>{{call.branch}}</code>, <code>{{call.duration}}</code>, <code>{{analysis.title}}</code>, <code>{{analysis.summary}}</code>, <code>{{analysis.reason}}</code>, <code>{{analysis.request}}</code>, <code>{{analysis.outcome}}</code>, <code>{{analysis.topic}}</code>, <code>{{analysis.sentiment}}</code>, <code>{{analysis.model}}</code>, <code>{{analysis.provider}}</code>, <code>{{transcript}}</code>.</small>
+              </label>
+              <details class="template-example"><summary>Vložit příklad pro tiket</summary>
+                <pre>{
+  "title": "{{analysis.title}} · {{call.cdrId}}",
+  "description": "{{analysis.summary}}\n\nDůvod: {{analysis.reason}}\nPožadavek: {{analysis.request}}\nVýsledek: {{analysis.outcome}}",
+  "status": "new",
+  "source": "VoIP analytika"
+}</pre>
+                <button type="button" class="button button-outline" id="use-crm-template-example">Použít příklad</button>
+              </details>
+            </fieldset>
+          </div>
+          <div id="crm-export-database-settings" hidden>
+            <div class="settings-fields">
+              <label>Databáze<select name="crm-export-engine"><option value="postgres">PostgreSQL</option><option value="mysql">MySQL</option><option value="mssql">Microsoft SQL Server (MSSQL)</option></select></label>
+              <label>Host<input name="crm-export-host" placeholder="db.example.cz"></label>
+              <label>Port<input name="crm-export-port" type="number" min="1" max="65535"></label>
+              <label>Název databáze<input name="crm-export-database" autocomplete="off"></label>
+              <label id="crm-export-schema-field">Schéma<input name="crm-export-schema" value="public" placeholder="public / dbo"></label>
+              <label>Tabulka<input name="crm-export-table" value="voip_call_analyses" autocomplete="off"></label>
+              <label>Uživatelské jméno<input name="crm-export-user" autocomplete="username"></label>
+              <label>Heslo<input name="crm-export-password" type="password" autocomplete="new-password" placeholder="Prázdné pole zachová uložené heslo"></label>
+              <label class="check-field"><input name="crm-export-ssl" type="checkbox"> Použít SSL/TLS</label>
+              <label class="check-field"><input name="crm-export-create-table" type="checkbox"> Vytvořit tabulku, pokud chybí</label>
+            </div>
+            <p class="form-hint">Tabulka používá pevné sloupce pro hovor, analýzu a volitelný přepis. Bez vytváření stačí práva CONNECT, INSERT a UPDATE a čtení metadat tabulek. Pro automatické vytvoření tabulky je potřeba také CREATE TABLE ve zvoleném schématu. Schéma musí existovat.</p>
+            <details class="template-example"><summary>Zobrazit strukturu tabulky</summary>
+              <p>Tabulka se vytvoří s těmito sloupci:</p>
+              <code>call_key</code>, <code>cdr_id</code>, <code>started_at</code>, <code>sensor</code>, <code>branch</code>, <code>duration_seconds</code>,
+              <code>analysis_title</code>, <code>summary</code>, <code>reason</code>, <code>request_text</code>, <code>outcome</code>,
+              <code>topic</code>, <code>sentiment</code>, <code>model</code>, <code>provider</code>, <code>transcript</code>, <code>exported_at</code>.
+              <p><code>call_key</code> je primární klíč. Opakované odeslání aktualizuje stejný řádek.</p>
+            </details>
+            <div class="settings-actions">
+              <button type="button" class="button button-outline" id="test-crm-database">Ověřit připojení a tabulku</button>
+              <span class="form-hint" id="crm-database-test-status"></span>
+            </div>
+          </div>
+          <p class="form-hint" id="crm-export-settings-status">Export zatím není nastavený.</p>
+        </fieldset>
+        <div class="settings-save"><button class="button button-primary" type="submit">Uložit nastavení exportu</button><span id="crm-export-result" role="status"></span></div>
+      </form>
     </section>
   </main>
 
@@ -139,6 +436,17 @@
       <form method="dialog"><button class="icon-button" type="submit" aria-label="Zavřít detail hovoru">×</button></form>
     </div>
     <div id="detail-content"></div>
+  </dialog>
+  <dialog id="crm-preview-dialog" class="export-dialog crm-preview-dialog" aria-labelledby="crm-preview-title">
+    <div class="dialog-head">
+      <div><p class="eyebrow">Kontrola před odesláním</p><h2 id="crm-preview-title">Náhled CRM exportu</h2></div>
+      <form method="dialog"><button class="icon-button" type="submit" aria-label="Zavřít náhled">×</button></form>
+    </div>
+    <p id="crm-preview-destination" class="form-hint"></p>
+    <pre id="crm-preview-payload" class="crm-preview-payload"></pre>
+    <p class="form-hint">Náhled platí 5 minut. Zkontrolujte obsah a potvrďte odeslání.</p>
+    <div class="settings-actions"><button class="button button-primary" type="button" id="confirm-crm-export">Potvrdit a odeslat</button>
+      <button class="button button-outline" type="button" id="cancel-crm-export">Zrušit</button></div>
   </dialog>
   <dialog id="export-dialog" class="export-dialog" aria-labelledby="export-title">
     <div class="dialog-head">
@@ -154,6 +462,20 @@
       </fieldset>
       <label class="check-field" id="transcript-export"><input type="checkbox" name="includeTranscript"> Zahrnout celé přepisy</label>
       <button class="button button-primary" type="submit">Stáhnout CSV</button>
+    </form>
+  </dialog>
+  <dialog id="reset-dialog" class="reset-dialog" aria-labelledby="reset-title">
+    <div class="dialog-head">
+      <div><p class="eyebrow">Ruční akce správce</p><h2 id="reset-title">Vyčistit importovaná data?</h2></div>
+      <form method="dialog"><button class="icon-button" type="submit" aria-label="Zavřít potvrzení resetu">×</button></form>
+    </div>
+    <form id="reset-form" class="reset-form">
+      <p id="reset-preview">Načítám rozsah mazání…</p>
+      <p>Pro potvrzení napište přesně <strong>SMAZAT IMPORTOVANÁ DATA</strong>.</p>
+      <label>Potvrzení<input name="confirmation" autocomplete="off" required></label>
+      <p id="reset-error" role="status" class="form-hint" hidden></p>
+      <div class="settings-actions"><button class="button button-danger" type="submit">Smazat importovaná data</button>
+        <button class="button button-outline" type="button" id="cancel-reset">Zrušit</button></div>
     </form>
   </dialog>
 </body>
